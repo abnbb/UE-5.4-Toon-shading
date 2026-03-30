@@ -52,6 +52,13 @@ void SetGBufferForShadingModel(
 		GBuffer.CustomData.a = Opacity;
 	}
 #endif
+#if MATERIAL_SHADINGMODEL_DEFAULT_LIT
+	else if(ShadingModel == SHADINGMODELID_DEFAULT_LIT)
+	{
+	   GBuffer.CustomData= saturate( GetMaterialCustomData0(MaterialParameters) );
+	}
+	
+#endif 
 #if MATERIAL_SHADINGMODEL_SUBSURFACE_PROFILE
 	else if (ShadingModel == SHADINGMODELID_SUBSURFACE_PROFILE)
 	{
@@ -82,6 +89,7 @@ void SetGBufferForShadingModel(
 	#endif
 	}
 #endif
+	
 #if MATERIAL_SHADINGMODEL_CLEAR_COAT
 	else if (ShadingModel == SHADINGMODELID_CLEAR_COAT)
 	{

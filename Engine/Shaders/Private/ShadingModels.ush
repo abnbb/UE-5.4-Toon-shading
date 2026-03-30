@@ -351,6 +351,9 @@ FDirectLighting DefaultLitBxDF( FGBufferData GBuffer, half3 N, half3 V, half3 L,
 
 // 3. 强行覆盖原本的漫反射
 	Lighting.Diffuse = GBuffer.DiffuseColor * AreaLight.FalloffColor * Falloff * ShadingFactor;
+	
+	
+
 // === 你的卡渲代码结束 ===
 	
 	return Lighting;
