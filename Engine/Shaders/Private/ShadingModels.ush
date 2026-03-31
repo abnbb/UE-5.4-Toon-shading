@@ -337,28 +337,7 @@ FDirectLighting DefaultLitBxDF( FGBufferData GBuffer, half3 N, half3 V, half3 L,
 	Lighting.Specular *= ComputeEnergyConservation(EnergyTerms);
 
 	Lighting.Transmission = 0;
-	// === 你的卡渲代码开始 ===
-// 1. 我们把原本连续的 NoL 进行阶梯化处理
-// 假设阈值在 0.2，大于 0.2 是亮部，小于 0.2 是暗部
-	float ToonThreshold = 0.2;
-	float ToonSmoothness = 0.02; // 用于抗锯齿的平滑带
 
-// 使用 smoothstep 做一个硬切，但保留一点点边缘平滑防止像素锯齿
-	float ToonFactor = smoothstep(ToonThreshold - ToonSmoothness, ToonThreshold + ToonSmoothness, NoL);
-	
-	float HalfLambert = Pow2(NoL * 0.5 + 0.5);
-	
-	float3 ToonShadowColor = GBuffer.CustomData.rgb;
-	//ToonShadowColor = float3(1, 0, 0);
-
-// 3. 混合逻辑：如果 ToonFactor 为 0 (阴影区)，显示 ToonShadowColor
-	float3 FinalDiffuse = lerp(ToonShadowColor * GBuffer.DiffuseColor, GBuffer.DiffuseColor, HalfLambert);
-
-// 4. 应用
-	Lighting.Diffuse = FinalDiffuse * AreaLight.FalloffColor * Falloff;
-	
-
-// === 你的卡渲代码结束 ===
 	
 	return Lighting;
 }
@@ -371,47 +350,72 @@ half ToonStep(float halfLambert, float smoothness = 0.001f, float threshold = 0.
 
 FDirectLighting ToonBxDF(FGBufferData GBuffer, half3 N, half3 V, half3 L, float Falloff, float NoL, FAreaLight AreaLight, FShadowTerms Shadow)
 {
-
-#if GBUFFER_HAS_TANGENT
-	float3 X = GBuffer.WorldTangent;
-	float3 Y = normalize(cross(N, X));
-#else
-	float3 X = 0;
-	float3 Y = 0;
-#endif
 	BxDFContext Context;
-	Init(Context, N, X, Y, V, L);
-	SphereMaxNoH(Context, AreaLight.SphereSinAlpha, true);
-	Context.NoV = saturate(abs(Context.NoV) + 0.00001);
-	float SpecularOffset = GBuffer.Specular;
-	SpecularOffset = (SpecularOffset - 1) * -0.25;
-	float SpecularRange = saturate(GBuffer.Roughness - 0.5);
-	float3 ShadowColor = 0;
-	ShadowColor = GBuffer.BaseColor * ShadowColor;
-
-	float offset = GBuffer.CustomData.a;
-	float SoftScatterStrength = 0;
-
-	offset = offset * 2 - 1;
-	float3 H = normalize(V + L);
-	float NoH = saturate(dot(N, H));
-	NoL = dot(N, L) * 2 - 2;
-	float NoLOffset = NoL + saturate(GBuffer.CustomData.a) * 4;
-
 	FDirectLighting Lighting;
-	Lighting.Diffuse = AreaLight.FalloffColor * ((smoothstep(-SpecularRange, SpecularRange, NoLOffset)) * Falloff) * Diffuse_Lambert(GBuffer.DiffuseColor) * 2.2;
 
+#if SUPPORTS_ANISOTROPIC_MATERIALS
+	bool bHasAnisotropy = HasAnisotropy(GBuffer.SelectiveOutputMask);
+#else
+	bool bHasAnisotropy = false;
+#endif
 
+	float NoV, VoH, NoH;
+
+#if SHADING_PATH_MOBILE
+		InitMobile(Context, N, V, L, NoL);
+#else
+		Init(Context, N, V, L);
+#endif
+
+		NoV = Context.NoV;
+		VoH = Context.VoH;
+		NoH = Context.NoH;
+
+		SphereMaxNoH(Context, AreaLight.SphereSinAlpha, true);
+	Context.NoV = saturate(abs(Context.NoV) + 1e-5);
+
+#if MATERIAL_ROUGHDIFFUSE
+	// Chan diffuse model with roughness == specular roughness. This is not necessarily a good modelisation of reality because when the mean free path is super small, the diffuse can in fact looks rougher. But this is a start.
+	// Also we cannot use the morphed context maximising NoH as this is causing visual artefact when interpolating rough/smooth diffuse response. 
+	Lighting.Diffuse = Diffuse_Chan(GBuffer.DiffuseColor, Pow4(GBuffer.Roughness), NoV, NoL, VoH, NoH, GetAreaLightDiffuseMicroReflWeight(AreaLight));
+#else
+	Lighting.Diffuse = Diffuse_Lambert(GBuffer.DiffuseColor);
+#endif
+	Lighting.Diffuse *= AreaLight.FalloffColor * (Falloff * NoL);
+
+		if (IsRectLight(AreaLight))
+		{
+			Lighting.Specular = RectGGXApproxLTC(GBuffer.Roughness, GBuffer.SpecularColor, N, V, AreaLight.Rect, AreaLight.Texture);
+		}
+		else
+		{
+			Lighting.Specular = AreaLight.FalloffColor * (Falloff * NoL) * SpecularGGX(GBuffer.Roughness, GBuffer.SpecularColor, Context, NoL, AreaLight);
+		}
+
+	FBxDFEnergyTerms EnergyTerms = ComputeGGXSpecEnergyTerms(GBuffer.Roughness, Context.NoV, GBuffer.SpecularColor);
 	
-	float InScatter = pow(saturate(dot(L, -V)), 12) * lerp(3, .1f, 1);
-	float NormalContribution = saturate(dot(N, H));
-	float BackScatter = GBuffer.GBufferAO * NormalContribution / (PI * 2);
-	Lighting.Specular = ToonStep(SpecularRange, (saturate(D_GGX(SpecularOffset, NoH)))) * (AreaLight.FalloffColor * GBuffer.SpecularColor * Falloff * 8);
-	float3 TransmissionSoft = AreaLight.FalloffColor * (Falloff * lerp(BackScatter, 1, InScatter)) * ShadowColor * SoftScatterStrength;
-	float3 ShadowLightener = 0;
-	ShadowLightener = (saturate(smoothstep(0, 1, saturate(1 - NoLOffset))) * ShadowColor * 0.1);
+	float Lambert = max(0, NoL);
+	half halflambert = smoothstep(0.1, 0.2, Lambert);
+	
+	
+	float3 ToonShadowColor = GBuffer.CustomData.rgb;
+	//ToonShadowColor = float3(1, 0, 0);
 
-	Lighting.Transmission = (ShadowLightener + TransmissionSoft) * Falloff;
+// 3. 混合逻辑：如果 ToonFactor 为 0 (阴影区)，显示 ToonShadowColor
+	float3 FinalDiffuse = lerp(ToonShadowColor * GBuffer.DiffuseColor, GBuffer.DiffuseColor, halflambert);
+
+// 4. 应用
+	Lighting.Diffuse = FinalDiffuse * AreaLight.FalloffColor * Falloff;
+	
+	// Add energy presevation (i.e. attenuation of the specular layer onto the diffuse component
+	Lighting.Diffuse *= ComputeEnergyPreservation(EnergyTerms);
+
+	// Add specular microfacet multiple scattering term (energy-conservation)
+	Lighting.Specular *= ComputeEnergyConservation(EnergyTerms);
+
+	Lighting.Transmission = 0;
+// === 你的卡渲代码结束 ===
+	
 	return Lighting;
 }
 
@@ -1042,8 +1046,8 @@ FDirectLighting IntegrateBxDF( FGBufferData GBuffer, half3 N, half3 V, half3 L, 
 		case SHADINGMODELID_DEFAULT_LIT:
 		case SHADINGMODELID_SINGLELAYERWATER:
 		case SHADINGMODELID_THIN_TRANSLUCENT:
-			return DefaultLitBxDF( GBuffer, N, V, L, Falloff, NoL, AreaLight, Shadow );
-			//return ToonBxDF(GBuffer, N, V, L, Falloff, NoL, AreaLight, Shadow);
+			//return DefaultLitBxDF( GBuffer, N, V, L, Falloff, NoL, AreaLight, Shadow );
+			return ToonBxDF(GBuffer, N, V, L, Falloff, NoL, AreaLight, Shadow);
 		case SHADINGMODELID_SUBSURFACE:
 			return SubsurfaceBxDF( GBuffer, N, V, L, Falloff, NoL, AreaLight, Shadow );
 		case SHADINGMODELID_PREINTEGRATED_SKIN:
