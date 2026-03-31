@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+	// Copyright Epic Games, Inc. All Rights Reserved.
 
 /*=============================================================================
 	BasePassPixelShader.usf: Base pass pixel shader 
@@ -901,8 +901,8 @@ void FPixelShaderInOut_MainPS(
 	// 0..1, SubsurfaceProfileId = int(x * 255)
 	float SubsurfaceProfile = 0;
 #if !SUBSTRATE_ENABLED
-#if MATERIAL_SHADINGMODEL_SUBSURFACE || MATERIAL_SHADINGMODEL_PREINTEGRATED_SKIN || MATERIAL_SHADINGMODEL_SUBSURFACE_PROFILE || MATERIAL_SHADINGMODEL_TWOSIDED_FOLIAGE || MATERIAL_SHADINGMODEL_CLOTH || MATERIAL_SHADINGMODEL_EYE
-	if (ShadingModel == SHADINGMODELID_SUBSURFACE || ShadingModel == SHADINGMODELID_PREINTEGRATED_SKIN || ShadingModel == SHADINGMODELID_SUBSURFACE_PROFILE || ShadingModel == SHADINGMODELID_TWOSIDED_FOLIAGE || ShadingModel == SHADINGMODELID_CLOTH || ShadingModel == SHADINGMODELID_EYE)
+#if MATERIAL_SHADINGMODEL_SUBSURFACE || MATERIAL_SHADINGMODEL_PREINTEGRATED_SKIN || MATERIAL_SHADINGMODEL_DEFAULT_LIT || MATERIAL_SHADINGMODEL_SUBSURFACE_PROFILE || MATERIAL_SHADINGMODEL_TWOSIDED_FOLIAGE || MATERIAL_SHADINGMODEL_CLOTH || MATERIAL_SHADINGMODEL_EYE
+	if (ShadingModel == SHADINGMODELID_SUBSURFACE || ShadingModel == SHADINGMODELID_PREINTEGRATED_SKIN ||ShadingModel == SHADINGMODELID_DEFAULT_LIT  || ShadingModel == SHADINGMODELID_SUBSURFACE_PROFILE || ShadingModel == SHADINGMODELID_TWOSIDED_FOLIAGE || ShadingModel == SHADINGMODELID_CLOTH || ShadingModel == SHADINGMODELID_EYE)
 	{
 		float4 SubsurfaceData = GetMaterialSubsurfaceData(PixelMaterialInputs);
 
@@ -915,18 +915,27 @@ void FPixelShaderInOut_MainPS(
 			SubsurfaceColor = SubsurfaceData.rgb * View.DiffuseOverrideParameter.w + View.DiffuseOverrideParameter.xyz;
 		}
 #endif
+	
+#if MATERIAL_SHADINGMODEL_DEFAULT_LIT
+	else if(ShadingModel == SHADINGMODELID_DEFAULT_LIT)
+	{
+		SubsurfaceColor = SubsurfaceData.rgb;	   
+	}
+#endif
+	
 #if MATERIAL_SHADINGMODEL_CLOTH
 		else if (ShadingModel == SHADINGMODELID_CLOTH)
 		{
 			SubsurfaceColor = SubsurfaceData.rgb;
 		}
 #endif
-
 		SubsurfaceProfile = SubsurfaceData.a;
 	}
 #endif
 #endif // !SUBSTRATE_ENABLED
 
+	
+	
 #if SUBSTRATE_ENABLED
 	// Initialise a Substrate header with normal in registers
 	FSubstrateData SubstrateData = PixelMaterialInputs.GetFrontSubstrateData();

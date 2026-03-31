@@ -55,7 +55,8 @@ void SetGBufferForShadingModel(
 #if MATERIAL_SHADINGMODEL_DEFAULT_LIT
 	else if(ShadingModel == SHADINGMODELID_DEFAULT_LIT)
 	{
-	   GBuffer.CustomData= saturate( GetMaterialCustomData0(MaterialParameters) );
+		GBuffer.CustomData.rgb = EncodeSubsurfaceColor(SubsurfaceColor);
+        GBuffer.CustomData.a = GetMaterialCustomData0(MaterialParameters);
 	}
 	
 #endif 
@@ -90,7 +91,7 @@ void SetGBufferForShadingModel(
 	}
 #endif
 	
-#if MATERIAL_SHADINGMODEL_CLEAR_COAT
+#if MATERIAL_SHADINGMODEL_CLEAR_COAT 
 	else if (ShadingModel == SHADINGMODELID_CLEAR_COAT)
 	{
 		float ClearCoat				= saturate( GetMaterialCustomData0(MaterialParameters) );
@@ -100,8 +101,9 @@ void SetGBufferForShadingModel(
 
 		// Clamp roughness to guarantee functional inverse when computing SphereSinAlpha for multiple layers
 		GBuffer.Roughness = clamp(GBuffer.Roughness, 0.0, 254.0 / 255.0);
+	
 
-	#if CLEAR_COAT_BOTTOM_NORMAL
+#if CLEAR_COAT_BOTTOM_NORMAL
 		{
 			float2 oct2 = UnitVectorToOctahedron(GBuffer.WorldNormal);
 

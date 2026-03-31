@@ -3597,7 +3597,7 @@ half4 GetMaterialSubsurfaceData(FPixelMaterialInputs PixelMaterialInputs)
 	return OutSubsurface;
 }
 
-half4 GetMaterialCustomData0(in out FMaterialPixelParameters Parameters)
+half GetMaterialCustomData0(in out FMaterialPixelParameters Parameters)
 {
 %{get_material_custom_data0};					
 }
