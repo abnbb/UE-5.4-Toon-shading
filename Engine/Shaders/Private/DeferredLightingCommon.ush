@@ -352,8 +352,15 @@ FLightAccumulator AccumulateDynamicLighting(
 		GetShadowTerms(GBuffer.Depth, GBuffer.PrecomputedShadowFactors, GBuffer.ShadingModelID, ContactShadowOpacity,
 			LightData, TranslatedWorldPosition, L, LightAttenuation, Dither, Shadow);
 		SurfaceShadow = Shadow.SurfaceShadow;
+		
+		BRANCH
+		if (GBuffer.ShadingModelID == SHADINGMODELID_DEFAULT_LIT)
+		{
+			Shadow.SurfaceShadow = lerp(0.2, 1, Shadow.SurfaceShadow);
+			SurfaceShadow = lerp(0.2, 1, SurfaceShadow);
+		}
 
-		LightAccumulator.EstimatedCost += 0.3f;		// add the cost of getting the shadow terms
+		LightAccumulator.EstimatedCost += 0.3f; // add the cost of getting the shadow terms
 
 #if SHADING_PATH_MOBILE
 		const bool bNeedsSeparateSubsurfaceLightAccumulation = UseSubsurfaceProfile(GBuffer.ShadingModelID);

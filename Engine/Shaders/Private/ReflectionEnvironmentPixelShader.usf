@@ -143,8 +143,13 @@ float3 ReflectionEnvironment(FGBufferData GBuffer, float AmbientOcclusion, float
 		IndirectIrradiance += GetDynamicSkyIndirectIrradiance(BentNormal, GBuffer.WorldNormal);
 	}
 #endif
+	BRANCH
+	if (GBuffer.ShadingModelID == SHADINGMODELID_DEFAULT_LIT)
+	{
+		return float3(0, 0, 0);		
+	}
 
-	float3 TranslatedWorldPosition = mul(float4(GetScreenPositionForProjectionType(ScreenPosition, GBuffer.Depth), GBuffer.Depth, 1), View.ScreenToTranslatedWorld).xyz;
+		float3 TranslatedWorldPosition = mul(float4(GetScreenPositionForProjectionType(ScreenPosition, GBuffer.Depth), GBuffer.Depth, 1), View.ScreenToTranslatedWorld).xyz;
 	float3 CameraToPixel = GetCameraVectorFromTranslatedWorldPosition(TranslatedWorldPosition);
 	float3 ReflectionVector = reflect(CameraToPixel, GBuffer.WorldNormal);
     float3 V = -CameraToPixel;

@@ -134,6 +134,11 @@ float3 SkyLightDiffuse(FGBufferData GBuffer, float AmbientOcclusion, float2 Buff
 	Lighting *= View.PreExposure;
 
 	//Lighting = (Texture2DSampleLevel(BentNormalAOTexture, BentNormalAOSampler, UV, 0).xyz);
+	if (GBuffer.ShadingModelID == SHADINGMODELID_DEFAULT_LIT)
+	{
+		float3 SubsurfaceColor = ExtractSubsurfaceColor(GBuffer);
+		Lighting = GBuffer.DiffuseColor * SubsurfaceColor;
 
+	}
 	return Lighting;
 }
