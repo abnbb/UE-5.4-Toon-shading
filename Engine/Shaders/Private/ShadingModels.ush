@@ -395,14 +395,17 @@ FDirectLighting ToonBxDF(FGBufferData GBuffer, half3 N, half3 V, half3 L, float 
 	FBxDFEnergyTerms EnergyTerms = ComputeGGXSpecEnergyTerms(GBuffer.Roughness, Context.NoV, GBuffer.SpecularColor);
 	
 	float Lambert = max(0, NoL);
-	half halflambert = smoothstep(0.1, 0.2, Lambert);
+	half halflambert = Pow2(Lambert*0.5+0.5);
+	half lambertOffset = GBuffer.CustomData.a;
+	half lambertstep = smoothstep(lambertOffset-0.1,lambertOffset+0.1,halflambert);
+	lambertstep = clamp(0.003, 0.997, lambertstep);
 	
 	
 	float3 ToonShadowColor = GBuffer.CustomData.rgb;
 	//ToonShadowColor = float3(1, 0, 0);
 
 // 3. 混合逻辑：如果 ToonFactor 为 0 (阴影区)，显示 ToonShadowColor
-	float3 FinalDiffuse = lerp(ToonShadowColor * GBuffer.DiffuseColor, GBuffer.DiffuseColor, halflambert);
+	float3 FinalDiffuse = lerp(ToonShadowColor * GBuffer.DiffuseColor, GBuffer.DiffuseColor, lambertstep);
 
 // 4. 应用
 	Lighting.Diffuse = FinalDiffuse * AreaLight.FalloffColor * Falloff;
