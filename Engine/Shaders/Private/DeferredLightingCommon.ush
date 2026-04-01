@@ -356,8 +356,16 @@ FLightAccumulator AccumulateDynamicLighting(
 		BRANCH
 		if (GBuffer.ShadingModelID == SHADINGMODELID_DEFAULT_LIT)
 		{
-			Shadow.SurfaceShadow = lerp(0.2, 1, Shadow.SurfaceShadow);
-			SurfaceShadow = lerp(0.2, 1, SurfaceShadow);
+			
+			float3 shadowColor = GBuffer.CustomData.rgb;
+			half3 N = GBuffer.WorldNormal;
+			half lambert = max(0, dot(N, L));
+			half halflambert = Pow2(lambert * 0.5 + 0.5);
+			half lambertOffset = GBuffer.CustomData.a;
+			half lambertstep = smoothstep(lambertOffset - 0.05, lambertOffset + 0.05, halflambert);
+			lambertstep = clamp(0.003, 0.997, lambertstep);
+			Shadow.SurfaceShadow = lerp(GBuffer.DiffuseColor * shadowColor, 1, lambertstep);
+			SurfaceShadow = lerp(0.5, 1, SurfaceShadow);
 		}
 
 		LightAccumulator.EstimatedCost += 0.3f; // add the cost of getting the shadow terms
@@ -383,6 +391,8 @@ FLightAccumulator AccumulateDynamicLighting(
 		{
 			const bool bNeedsSeparateSubsurfaceLightAccumulation = UseSubsurfaceProfile(GBuffer.ShadingModelID);
 
+			
+			
 		#if NON_DIRECTIONAL_DIRECT_LIGHTING
 			float Lighting;
 
@@ -400,7 +410,7 @@ FLightAccumulator AccumulateDynamicLighting(
 			}
 
 			float3 LightingDiffuse = Diffuse_Lambert( GBuffer.DiffuseColor ) * Lighting;
-			LightAccumulator_AddSplit(LightAccumulator, LightingDiffuse, 0.0f, 0, MaskedLightColor * Shadow.SurfaceShadow, bNeedsSeparateSubsurfaceLightAccumulation);
+			LightAccumulator_AddSplit(LightAccumulator, LightingDiffuse, 0.0f, 0, MaskedLightColor * Shadow.SurfaceShadow*Attenuation, bNeedsSeparateSubsurfaceLightAccumulation);
 		#else
 			FDirectLighting Lighting;
 

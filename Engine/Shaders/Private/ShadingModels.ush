@@ -388,7 +388,7 @@ FDirectLighting ToonBxDF(FGBufferData GBuffer, half3 N, half3 V, half3 L, float 
 	float Lambert = max(0, NoL);
 	half halflambert = Pow2(Lambert*0.5+0.5);
 	half lambertOffset = GBuffer.CustomData.a;
-	half lambertstep = smoothstep(lambertOffset-0.1,lambertOffset+0.1,halflambert);
+	half lambertstep = smoothstep(lambertOffset-0.05,lambertOffset+0.05,halflambert);
 	lambertstep = clamp(0.003, 0.997, lambertstep);
 	
 	

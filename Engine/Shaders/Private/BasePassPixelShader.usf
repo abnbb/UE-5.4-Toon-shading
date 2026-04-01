@@ -1106,7 +1106,7 @@ void FPixelShaderInOut_MainPS(
 #if !SUBSTRATE_ENABLED || SUBSTRATE_INLINE_SINGLELAYERWATER
 
 	// So that the following code can still use DiffuseColor and SpecularColor.
-	GBuffer.SpecularColor = ComputeF0(Specular, BaseColor, Metallic);
+	GBuffer.SpecularColor = 0;
 
 #if MATERIAL_NORMAL_CURVATURE_TO_ROUGHNESS
 	const float GeometricAARoughness = GetRoughnessFromNormalCurvature(MaterialParameters);
@@ -1128,7 +1128,8 @@ void FPixelShaderInOut_MainPS(
 		AdjustBaseColorAndSpecularColorForSubsurfaceProfileLighting(BaseColor, GBuffer.SpecularColor, Specular, bChecker);
 	}
 #endif
-	GBuffer.DiffuseColor = BaseColor - BaseColor * Metallic;
+	
+	GBuffer.DiffuseColor = 0.0f;
 
 #if USE_DEVELOPMENT_SHADERS
 	{
