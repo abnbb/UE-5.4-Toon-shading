@@ -567,6 +567,10 @@ void MainPS(
 					float3 ClothFuzz = ExtractSubsurfaceColor(GBuffer);
 					DiffuseColor += ClothFuzz * GBuffer.CustomData.a;
 				}
+				if(GBuffer.ShadingModelID == SHADINGMODELID_DEFAULT_LIT)
+				{
+					DiffuseColor = 0;
+				}
 
 			#if USE_ENERGY_CONSERVATION
 				FBxDFEnergyTerms SpecularEnergyTerms = ComputeGGXSpecEnergyTerms(GBuffer.Roughness, NoV, SpecularColor);
